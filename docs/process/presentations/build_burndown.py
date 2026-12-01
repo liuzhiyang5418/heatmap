@@ -27,6 +27,7 @@ estimated points". It does not claim a timesheet.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -308,7 +309,7 @@ PAGE = """<!doctype html>
 </style></head>
 <body>
 <h1>Sprint Burndown · Sprint 燃尽图</h1>
-<div class="sub">githotmap · CS5351 · updated 2026-11-23 · baseline <code>main</code> @ <code>d922350</code></div>
+<div class="sub">githotmap · CS5351 · updated {updated} · baseline <code>main</code> @ <code>{head}</code></div>
 {charts}
 <h2>Summary</h2>
 <table>
@@ -342,6 +343,47 @@ def find_browser() -> str:
     raise SystemExit("No Edge found.")
 
 
+def repo_identity() -> tuple[str, str]:
+    """Short HEAD hash and its commit date, so the chart states its own baseline.
+
+    Falls back to placeholders outside a working tree rather than failing the
+    build: the chart is still meaningful without the banner.
+    """
+    def run(*args: str) -> str:
+        try:
+            out = subprocess.run(
+                ["git", "-c", "safe.directory=*", *args],
+                cwd=HERE, capture_output=True, text=True, timeout=20,
+            )
+            return out.stdout.strip()
+        except Exception:
+            return ""
+
+    return run("rev-parse", "--short", "HEAD") or "unknown", \
+        run("log", "-1", "--format=%ad", "--date=short") or "unknown"
+
+
+def trim_bottom(path: Path, pad: int = 18) -> None:
+    """Crop the uniform white band left below the last element.
+
+    The screenshot is taken with a window much taller than the content (so
+    nothing is clipped); this removes the surplus so the image is not mostly
+    empty space when embedded in a report.
+    """
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        return
+    im = Image.open(path).convert("RGB")
+    bg = Image.new("RGB", im.size, (255, 255, 255))
+    bbox = ImageChops.difference(im, bg).getbbox()
+    if not bbox:
+        return
+    bottom = min(im.height, bbox[3] + pad)
+    if bottom < im.height:
+        im.crop((0, 0, im.width, bottom)).save(path)
+
+
 def main() -> int:
     def chart_html(spec: dict) -> str:
         return f'<div class="chart">{burndown_svg(spec)}</div>'
@@ -351,8 +393,11 @@ def main() -> int:
     charts = "".join(chart_html(s) for s in SPRINTS[:2])
     charts += '<div class="page-break"></div>' + chart_html(SPRINTS[2])
     stats = "".join(stats_html(spec) for spec in SPRINTS)
+    head, updated = repo_identity()
     HTML_OUT.write_text(
-        PAGE.format(ink=INK, muted=MUTED, charts=charts, stats=stats), encoding="utf-8"
+        PAGE.format(ink=INK, muted=MUTED, charts=charts, stats=stats,
+                    head=head, updated=updated),
+        encoding="utf-8",
     )
     print(f"html : {HTML_OUT.name} ({HTML_OUT.stat().st_size} bytes)")
 
@@ -364,10 +409,22 @@ def main() -> int:
         common[:1] + ["--no-pdf-header-footer", f"--print-to-pdf={PDF_OUT}"] + common[1:],
         capture_output=True, text=True, check=False,
     )
+    # The window must be taller than the whole document: the page-break div only
+    # takes effect when printing, so on screen all three charts stack up. A short
+    # window silently clipped the bottom third of sprint 3 (found 2026-12-02).
     subprocess.run(
-        common[:1] + [f"--screenshot={PNG_OUT}", "--window-size=1240,1560"] + common[1:],
+        common[:1] + [f"--screenshot={PNG_OUT}", "--window-size=1860,3960"] + common[1:],
         capture_output=True, text=True, check=False,
     )
+    if PNG_OUT.exists():
+        trim_bottom(PNG_OUT)
+
+    # docs/process/burndown.png is the copy the written artefacts embed; keeping
+    # it in sync here means one command updates every consumer.
+    embedded = HERE.parent / "burndown.png"
+    if PNG_OUT.exists() and embedded.parent.is_dir():
+        shutil.copyfile(PNG_OUT, embedded)
+        print(f"sync : {embedded.relative_to(HERE.parent.parent)}")
 
     for path, label in ((PDF_OUT, "pdf "), (PNG_OUT, "png ")):
         if path.exists():
