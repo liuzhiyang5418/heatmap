@@ -19,6 +19,9 @@
 *.zip   binary
 *.woff  binary
 *.woff2 binary
+*.mp4   binary
+*.mov   binary
+*.webm  binary
 
 # --- text: keep the repository's existing normalisation --------------------
 *.py        text
