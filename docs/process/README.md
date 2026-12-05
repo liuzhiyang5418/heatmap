@@ -32,23 +32,25 @@ Generated from `presentations/build_burndown.py`.
 
 ## Presentations
 
-`presentations/` holds the 7-minute demo deck and its supporting material.
+`presentations/` holds everything around the 7-minute demo: the deck, the spoken script, the
+recorded delivery, and the scripts that render each of them.
 
 | File | What it is |
 |---|---|
 | `demo-speech.pptx` | The 12-slide deck actually presented |
 | `demo-speech-script.md` | Per-slide script: timing, on-screen description, spoken text, delivery notes |
 | `demo-speech-script.pdf` | Printer-friendly version of the same |
+| `demo-recording.mp4` | Video recording of the demo as delivered (37 MB, H.264/AAC) |
 | `qa-preparation.md` | Anticipated questions with vetted answers, plus a list of things **not** to say |
 | `build_slides.py` | Rebuilds `demo-speech.pptx` from scratch (python-pptx) |
 | `build_script_pdf.py` | Renders the script to PDF |
 | `build_qa_pdf.py` | Renders the Q&A sheet to PDF |
 | `build_burndown.py` | Renders the burndown chart |
-| `meeting_01.mp4` | Recorded team session (37 MB, H.264/AAC) |
 
-The video is committed as-is rather than linked, so the repository stays self-contained for a
-grader who clones it. It is the largest object in the history — keep additional recordings out
-unless they replace this one, or the clone cost stops being proportionate to the project.
+The recording is committed rather than linked so the repository stays self-contained for a
+grader who clones it: the deck, the script and the delivery sit together. It is the largest
+object in the history — keep further recordings out unless they replace this one, or the clone
+cost stops being proportionate to the project.
 
 The build scripts are included so the deliverables are **reproducible rather than
 hand-assembled** — the same principle NFR-3 applies to the analysis output.
